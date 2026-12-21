@@ -40,6 +40,7 @@ def sample_decision():
         "form_submissions": None,
         "created_at": "2025-01-01T00:00:00Z",
         "decision_type": "queue_review",
+        "source": "manual",
         "job_assigned_at": None,
         "typed_metadata": None,
     }
@@ -55,6 +56,7 @@ def sample_report():
         "entity": {"entity_schema": "message", "attributes": {"id": "msg-1"}},
         "reporter": {"entity_schema": "user", "attributes": {"id": "u1"}},
         "attribute_slugs": ["body"],
+        "source": "api",
     }
 
 

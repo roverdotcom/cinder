@@ -1,14 +1,19 @@
 """Tests for the SyncCinderClient."""
 
+import json
+
 import pytest
 import respx
 from httpx import Response
 
 from cinder import SyncCinderClient
+from cinder.generated.models import ApiV2WorkflowEventNoMatchResponse
+from cinder.generated.models import ApiV2WorkflowEventOkResponse
 from cinder.generated.models import CreateDecisionApiResponse
 from cinder.generated.models import CreatePredictionsApiResponse
 from cinder.generated.models import CustomerEvent
 from cinder.generated.models import DecisionSchema
+from cinder.generated.models import EntityApiSchema
 from cinder.generated.models import PagedDecisionSchema
 from cinder.generated.models import PagedReport
 from cinder.generated.models import Report
@@ -44,6 +49,7 @@ def sample_decision():
         "form_submissions": None,
         "created_at": "2025-01-01T00:00:00Z",
         "decision_type": "queue_review",
+        "source": "manual",
         "job_assigned_at": None,
         "typed_metadata": None,
     }
@@ -59,6 +65,7 @@ def sample_report():
         "entity": {"entity_schema": "message", "attributes": {"id": "msg-1"}},
         "reporter": {"entity_schema": "user", "attributes": {"id": "u1"}},
         "attribute_slugs": ["body"],
+        "source": "api",
     }
 
 
@@ -502,3 +509,92 @@ class TestSyncSendEventSync:
         ]
         assert isinstance(decision, CreateDecisionApiResponse)
         assert decision.actions == ["reject-image"]
+
+
+class TestSyncSendEvent:
+    """Tests for send_event and the no-match reply of send_event_sync."""
+
+    EVENT = CustomerEvent(
+        event_name="image.created",
+        entity={"entity_schema": "image", "attributes": {"id": "img-1"}},
+    )
+    EVENT_ID = "01a29978-a0e7-7000-938d-d0657920b928"
+
+    @respx.mock
+    @pytest.mark.parametrize("status_code", [200, 202])
+    def test_send_event_queued(self, client, status_code):
+        """Test that a queued event parses as ok, whichever 2xx code carries it."""
+        respx.post("https://api.example.com/api/v2/workflows/event/").mock(
+            return_value=Response(
+                status_code, json={"status": "ok", "event_id": self.EVENT_ID}
+            )
+        )
+
+        with client:
+            result = client.send_event(event=self.EVENT)
+
+        assert isinstance(result, ApiV2WorkflowEventOkResponse)
+        assert str(result.event_id) == self.EVENT_ID
+
+    @respx.mock
+    def test_send_event_no_match(self, client):
+        """Test that an event with no published workflow parses as no-match."""
+        respx.post("https://api.example.com/api/v2/workflows/event/").mock(
+            return_value=Response(
+                202, json={"status": "accepted", "event_id": self.EVENT_ID}
+            )
+        )
+
+        with client:
+            result = client.send_event(event=self.EVENT)
+
+        assert isinstance(result, ApiV2WorkflowEventNoMatchResponse)
+
+    @respx.mock
+    def test_send_event_sync_no_match(self, client):
+        """Test that send_event_sync returns the no-match reply on 202."""
+        respx.post("https://api.example.com/api/v2/workflows/event/sync/").mock(
+            return_value=Response(
+                202, json={"status": "accepted", "event_id": self.EVENT_ID}
+            )
+        )
+
+        with client:
+            result = client.send_event_sync(event=self.EVENT)
+
+        assert isinstance(result, ApiV2WorkflowEventNoMatchResponse)
+
+
+class TestSyncUpsert:
+    """Tests for upsert."""
+
+    @respx.mock
+    def test_upsert_accepts_entity_models_and_dicts(self, client):
+        """Test that upsert sends EntityApiSchema instances and dicts alike."""
+        route = respx.post("https://api.example.com/api/v1/graph/").mock(
+            return_value=Response(202, json={"success": True})
+        )
+
+        with client:
+            client.upsert(
+                entities=[
+                    EntityApiSchema(entity_type="user", attributes={"id": "u1"}),
+                    {"entity_type": "post", "attributes": {"id": "p1"}},
+                ]
+            )
+
+        assert json.loads(route.calls.last.request.content)["entities"] == [
+            {"entity_type": "user", "attributes": {"id": "u1"}},
+            {"entity_type": "post", "attributes": {"id": "p1"}},
+        ]
+
+
+def test_renamed_models_keep_their_old_names():
+    """Test that the 0.3.x names still import and point at the renamed models."""
+    from cinder.generated import models
+
+    assert models.Prediction is models.ApiV2Prediction
+    assert models.WorkflowResult is models.ApiV2WorkflowResult
+    assert models.PagedReport is models.PagedApiV2Report
+    assert models.StatusOkResponse is models.ApiV2WorkflowEventOkResponse
+    assert models.AppealSourceV1 is models.AppealSource

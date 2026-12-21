@@ -4,6 +4,9 @@ from typing import Any
 from typing import Dict
 from typing import Optional
 
+from .generated.models import ApiV2WorkflowEventNoMatchResponse
+from .generated.models import ApiV2WorkflowEventOkResponse
+
 
 class BaseCinderClient:
     """Base class with shared functionality for Cinder API clients."""
@@ -57,3 +60,16 @@ class BaseCinderClient:
             params["offset"] = offset
         params.update(extra_params)
         return params
+
+
+def parse_event_reply(
+    body: dict[str, Any],
+) -> ApiV2WorkflowEventOkResponse | ApiV2WorkflowEventNoMatchResponse:
+    """Parse an event endpoint's reply by its `status`.
+
+    The spec ties the two shapes to HTTP 200 and 202, but staging has answered a
+    queued event with both codes and `status: "ok"`, so the body decides.
+    """
+    if body.get("status") == "accepted":
+        return ApiV2WorkflowEventNoMatchResponse.model_validate(body)
+    return ApiV2WorkflowEventOkResponse.model_validate(body)

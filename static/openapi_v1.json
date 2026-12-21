@@ -1,0 +1,6129 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cinder",
+    "version": "1.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/v1/create_report/": {
+      "post": {
+        "operationId": "api_v1_create_report",
+        "summary": "Create Report",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a new report in the queue specified by the `queue_slug`. Queue cannot be\nin archived state.\n\nThe `entity_type` must be the name of an entity type in your schema, e.g. `user`.\n\nUnder the `entity` key, you can specify the attributes of the entity being reported.\nIf the entity already exists in your Cinder instance, it will be updated.\nSee [Entity Data Requirements](/sending-data-to-cinder#entity-data-requirements) for shared entity payload rules.\n```\n\"entity_type\": \"image\",\n\"entity\": {\n    \"id\": \"foobar\",\n    \"image\": {\n        \"value\": \"https://example.com/image.png\",\n        \"mime_type\": \"image/png\"\n    }\n}\n```\n\nMedia attributes and list-of-media items accept an optional `hashes` map of\nalgorithm name to hash value. Multiple algorithms can be provided on the same\nitem:\n```\n\"entity_type\": \"post\",\n\"entity\": {\n    \"id\": \"post_67890\",\n    \"image\": {\n        \"value\": \"https://cdn.example.com/images/photo.jpg\",\n        \"mime_type\": \"image/jpeg\",\n        \"hashes\": {\n            \"md5\": \"d41d8cd98f00b204e9800998ecf8427e\"\n        }\n    },\n    \"image_gallery\": [{\n        \"value\": \"https://cdn.example.com/gallery/img1.jpg\",\n        \"mime_type\": \"image/jpeg\",\n        \"hashes\": {\n            \"md5\": \"d41d8cd98f00b204e9800998ecf8427e\",\n            \"sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n            \"pdq\": \"f8f8f0e0c0c0a0a090908080f8f8f0e0c0c0a0a090908080f8f8f0e0c0c0a0a0\"\n        }\n    }]\n}\n```\n\nThe optional `context` field provides extra context around the reported entity.\nThis lets you upsert extra entities and relationships that will help with the review,\nsuch as information about the author of the reported entity.\nFor example:\n```\n\"context\": {\n    \"entities\": [{\n        \"entity_type\": \"user\",\n        \"attributes\": {\n            \"id\": \"barbaz\",\n            \"name\": \"John Doe\",\n            \"email\": \"j@doe.com\"\n        }\n    }],\n    \"relationships\": [{\n        \"relationship_type\": \"author_of\",\n        \"source_id\": \"barbaz\",\n        \"source_type\": \"user\",\n        \"target_id\": \"foobar\",\n        \"target_type\": \"image\"\n    }]\n}\n```\n\nYou can also track the user that created the report by providing the `reporter` field:\n```\n\"reporter\": {\n    \"id\": \"deadbeef\",\n    \"name\": \"Jane Doe\",\n    \"email\": \"jane@doe.com\"\n}\n```\nThis will create a `user` entity with the provided attributes and a `reporter_of` relationship\nfrom the reporter to the reported entity. In addition, information about the reporter will be\nincluded in the outgoing webhook when a decision is made on the report.\n\nIn addition, you can provide a list of Classifier Scores to the report by providing the `classifier_scores` field\"\n```\n\"classifier_scores\": [\n    {\n        \"attributes\": [\"name\"],\n        \"groups\": {\n            \"my-classifier-group\": {\n                \"hate\": {\"score\": 0.2}\n            }\n        }\n    },\n]\n```\n\nReports can be prioritized in the selected queue by using the optional `priority` field, as a\nnumber between 0-99 (inclusive). Priority categories can be configured in Settings > Preferences.\n\nBy default, these are the 4 priority categories:\n  - 0: Low (Default)\n  - 1: Medium\n  - 2: High\n  - 3: Critical\n\nJobs will be assigned by priority first and then ordered by first in, first out (FIFO).\n\nThis endpoint supports the [`Idempotency-Key`](/api-reference/idempotency) header for safe retries.",
+        "tags": [
+          "Report"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/create_reports/": {
+      "post": {
+        "operationId": "api_v1_create_reports",
+        "summary": "Create Reports",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkCreateReportResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates multiple reports. Each item in `reports` uses the same\nrequest shape as `/create_report/`. If any report fails, no reports in the\nrequest are created.\n\nThis endpoint supports the [`Idempotency-Key`](/api-reference/idempotency) header for safe retries.",
+        "tags": [
+          "Report"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCreateReportSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/create_decision/": {
+      "post": {
+        "operationId": "api_v1_create_decision",
+        "summary": "Create Decision",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateDecisionResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a decision in Cinder.\n\nThe `entity_type` must be the name of an entity type in your schema, e.g. `user`.\n\nUnder the `entity` key, you can specify the attributes of the entity the decision is\non. If the entity exists, it will be updated with the provided attributes. If it does not\nexist, it will be created with the provided attributes.\n\n`enforcement_actions_slugs` is a list of slugs of enforcement actions to be applied to the\ndecision. If none are provided, the enforcement actions associated with the given policies\nwill be applied. If enforcement actions are provided, the enforcement actions will be applied\nbased on the strategy provided in `enforcement_actions_update_strategy`.\n\n`enforcement_actions_update_strategy` is a required field if `enforcement_actions_slugs` is\nprovided.\n\n`enforcement_actions_update_strategy` determines how supplied actions interact with actions\nfrom applied policies. The value is one of:\n  - `set`: Only apply the given enforcement actions and not include the actions associated with\n    the given policies.\n  - `append`: Append the provided enforcement actions to the actions associated with the given\n    policies.",
+        "tags": [
+          "Decisions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDecisionSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/entity/{entity_schema_slug}/": {
+      "get": {
+        "operationId": "data_api_graph_list_entities",
+        "summary": "List Entities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "created_at__lt",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At  Lt"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "created_at__gt",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At  Gt"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "queue",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter entities by queue slugs (can specify multiple)",
+              "q": "job__queue__slug__in",
+              "title": "Queue"
+            },
+            "required": false,
+            "description": "Filter entities by queue slugs (can specify multiple)"
+          },
+          {
+            "in": "query",
+            "name": "job_status",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/JobStatus"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter entities by job statuses (can specify multiple)",
+              "q": "job__status__in",
+              "title": "Job Status"
+            },
+            "required": false,
+            "description": "Filter entities by job statuses (can specify multiple)"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedEntityApiSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Lists all entities of a given type. This requires the `graph.read` permission.\n\nTo view entities created before a given time, use the `created_at__lt` filter.\nTo view entities created after a given time, use the `created_at__gt` filter.\nThese filters accept datetimes in the format `YYYY-MM-DD[T]HH:MM[:SS[.ffffff]]Z`.\n\nTo filter by queue, use the `queue` parameter (can specify multiple).\nTo filter by job status, use the `job_status` parameter (can specify multiple).\nWhen filtering by queue or job status, only entities with at least one job\nmatching the criteria will be returned.\n\nYou can also filter by attribute values using the `attributes.` prefix.\nOnly valid attribute slugs for the given entity schema are accepted.\n\nExamples:\n- `/entity/user/?queue=standard` - entities in the standard queue\n- `/entity/user/?queue=standard&queue=escalation` - entities in standard OR escalation queues\n- `/entity/user/?job_status=open&job_status=assigned` - entities with open OR assigned jobs\n- `/entity/user/?attributes.email=user@example.com` - user entities with matching email attribute",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/entity/{entity_schema_slug}/{entity_id}/": {
+      "get": {
+        "operationId": "data_api_graph_read_entity",
+        "summary": "View entity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityApiSchema"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityProcessingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "If the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and append `is_url_safe_base64=true` to the query parameters:\n`/entity/schema/YW4vaWQvd2l0aC9mb3J3YXJkL3NsYXNoZXM?is_url_safe_base64=true`\n\nReturns `202 Accepted` with a `Retry-After` header when Cinder has received the\nentity but has not finished processing its attributes. Retry the request after\nthe number of seconds in `Retry-After`.",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "data_api_graph_delete_entity",
+        "summary": "Delete Entity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEntityResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Deletes an entity by its ID. This will also delete its attributes and relationships.\n\nNote that when an entity is deleted, Cinder still retains a record of its ID. If you accidentally\nstored PII in an entity's ID and wish to delete it, please contact Cinder.\n\nBy default, this only deletes the entity itself. To delete related entities, you can pass\nin `cascades` in the request body. For example, to delete a user and all chat messages they've sent,\nyou can do:\n```\nDELETE /api/v1/graph/entity/user/123\n{\n    \"cascades\": [\n        {\n            \"relationship_schema\": \"author_of\",\n            \"direction\": \"outgoing\",\n            \"related_entity_schema\": \"chat_message\"\n        }\n    ]\n}\n```\nIf the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and add `is_url_safe_base64: true` to the request payload:\n```\nDELETE /api/v1/graph/entity/user/bXlfdXNlci8xMjM=\n{\n    \"is_url_safe_base64\": true\n}\n```",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeletionConfig"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/entity/{entity_schema_slug}/{entity_id}/notes/": {
+      "post": {
+        "operationId": "data_api_graph_create_entity_notes",
+        "summary": "Create Entity Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityNoteApiSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "If the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and add `is_url_safe_base64: true` to the request payload:\n```\n{\n    \"is_url_safe_base64\": true\n}\n```",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEntityNoteApiSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "data_api_graph_read_entity_notes",
+        "summary": "View entity Notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EntityNoteApiSchema"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "If the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and append `is_url_safe_base64=true` to the query parameters:\n`/entity/schema/YW4vaWQvd2l0aC9mb3J3YXJkL3NsYXNoZXM/notes?is_url_safe_base64=true`",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/entity/{entity_schema_slug}/{entity_id}/notes/{note_id}/": {
+      "get": {
+        "operationId": "data_api_graph_read_entity_note",
+        "summary": "View Entity Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityNoteApiSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "If the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and append `is_url_safe_base64=true` to the query parameters:\n`/entity/schema/YW4vaWQvd2l0aC9mb3J3YXJkL3NsYXNoZXM/notes/1?is_url_safe_base64=true`",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "data_api_graph_update_entity_note",
+        "summary": "Update Entity Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityNoteApiSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replaces the content of an entity note. This requires the `graph.create` permission.\n\nIf the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and add `is_url_safe_base64: true` to the request payload:\n```\n{\n    \"content\": \"Updated note\",\n    \"is_url_safe_base64\": true\n}\n```",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEntityNoteApiSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "data_api_graph_delete_entity_note",
+        "summary": "Delete Entity Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Permanently deletes an entity note. This requires the `graph.delete` permission.\n\nIf the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and append `is_url_safe_base64=true` to the query parameters:\n`/entity/schema/YW4vaWQvd2l0aC9mb3J3YXJkL3NsYXNoZXM/notes/1?is_url_safe_base64=true`",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/entity/{entity_schema_slug}/{entity_id}/related_entities/": {
+      "get": {
+        "operationId": "data_api_graph_read_related_entities",
+        "summary": "View related entities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "relationship_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by relationship schema slug. GET /api/v1/graph/schema/ returns the slugs.",
+              "title": "Relationship Type"
+            },
+            "required": false,
+            "description": "Filter by relationship schema slug. GET /api/v1/graph/schema/ returns the slugs."
+          },
+          {
+            "in": "query",
+            "name": "relationship_direction",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RelationshipDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by direction. `outgoing` returns entities where the requested entity is the source. `incoming` returns entities where the requested entity is the target."
+            },
+            "required": false,
+            "description": "Filter by direction. `outgoing` returns entities where the requested entity is the source. `incoming` returns entities where the requested entity is the target."
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by the related entity schema slug.",
+              "title": "Entity Type"
+            },
+            "required": false,
+            "description": "Filter by the related entity schema slug."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return all the related entities for a given entity. Returned in order of entity type\nand entity ID.\n\nIf the entity ID contains a forward slash (\"/\"), please URL-safe base64-encode the\nentity ID and append `is_url_safe_base64=true` to the query parameters:\n`/entity/schema/YW4vaWQvd2l0aC9mb3J3YXJkL3NsYXNoZXM/related_entities?is_url_safe_base64=true`",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/": {
+      "get": {
+        "operationId": "data_api_graph_get_schema",
+        "summary": "Get Schema",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_archived",
+            "schema": {
+              "default": true,
+              "title": "Include Archived",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns the entity schema of the Cinder graph. Set include_archived=false\nto exclude archived entities, deleted attributes and deleted relationships.",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/entity/{entity_schema_slug}/": {
+      "get": {
+        "operationId": "data_api_graph_get_entity_schema",
+        "summary": "Get Entity Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns a single entity schema.",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "data_api_graph_update_entity_schema",
+        "summary": "Update Entity Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Updates an existing entity schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntitySchemaUpdateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/relationship/{relationship_schema_slug}/": {
+      "get": {
+        "operationId": "data_api_graph_get_relationship_schema",
+        "summary": "Get Relationship Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_schema_slug",
+            "schema": {
+              "title": "Relationship Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipSchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns a single relationship schema.",
+        "tags": [
+          "Graph"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "data_api_graph_update_relationship_schema",
+        "summary": "Update Relationship Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_schema_slug",
+            "schema": {
+              "title": "Relationship Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipSchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Updates an existing relationship schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipSchemaUpdateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/entity/": {
+      "post": {
+        "operationId": "data_api_graph_create_entity_schema",
+        "summary": "Create Entity Schema",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a new entity schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntitySchemaCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/entity/{entity_schema_slug}/attribute/": {
+      "post": {
+        "operationId": "data_api_graph_create_attribute_schema",
+        "summary": "Create Attribute Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a new attribute schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeSchemaCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/entity/{entity_schema_slug}/attribute/{attribute_slug}/": {
+      "patch": {
+        "operationId": "data_api_graph_update_attribute_schema",
+        "summary": "Update Attribute Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_schema_slug",
+            "schema": {
+              "title": "Entity Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "attribute_slug",
+            "schema": {
+              "title": "Attribute Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Updates an existing attribute schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeSchemaUpdateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/relationship/": {
+      "post": {
+        "operationId": "data_api_graph_create_relationship_schema",
+        "summary": "Create Relationship Schema",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipSchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a new relationship schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationshipSchemaCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/relationship/{relationship_schema_slug}/source_entity_schemas/": {
+      "post": {
+        "operationId": "data_api_graph_add_source_entity_schema",
+        "summary": "Add Source Entity Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_schema_slug",
+            "schema": {
+              "title": "Relationship Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipSchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Adds a source entity schema to an existing relationship schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceOrTargetEntitySchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/schema/relationship/{relationship_schema_slug}/target_entity_schemas/": {
+      "post": {
+        "operationId": "data_api_graph_add_target_entity_schema",
+        "summary": "Add Target Entity Schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_schema_slug",
+            "schema": {
+              "title": "Relationship Schema Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipSchemaResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Adds a source entity schema to an existing relationship schema.",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceOrTargetEntitySchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/graph/": {
+      "post": {
+        "operationId": "data_api_graph_create_entity",
+        "summary": "Upsert entities & relationships",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateEntitiesAndRelationshipsResponseSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Upserts entities and relationships that adhere to your Cinder schema.\n\nAn entity consists of a type, a set of attributes, and an optional list of classifier scores\n\nSee [Entity Data Requirements](/sending-data-to-cinder#entity-data-requirements) for shared entity payload rules.\n\nFor example:\n```\n{\n    \"entities\": [\n        {\n            \"entity_type\": \"user\",\n            \"attributes\": {\n                \"id\": \"foobar\",\n                \"name\": \"John Doe\",\n                \"email\": \"j@doe.com\"\n            },\n            \"classifier_scores\": [\n                {\n                    \"attributes\": [\"name\"],\n                    \"groups\": {\n                        \"my-classifier-group\": {\n                            \"hate\": {\"score\": 0.2}\n                        }\n                    }\n                },\n            ]\n        },\n        {\n            \"entity_type\": \"post\",\n            \"attributes\": {\n                \"id\": \"barbaz\",\n                \"title\": \"Hello world\",\n                \"images\": [{\n                    \"value\": \"https://example.com/image.png\",\n                    \"mime_type\": \"image/png\"\n                }]\n            }\n        }\n    ],\n    \"relationships\": [{\n        \"relationship_type\": \"author_of\",\n        \"source_id\": \"foobar\",\n        \"source_type\": \"user\",\n        \"target_id\": \"barbaz\",\n        \"target_type\": \"post\"\n    }]\n}\n```\n\nMedia attributes and list-of-media items accept an optional `hashes` map of\nalgorithm name to hash value. Multiple algorithms can be provided on the same\nitem:\n```\n{\n    \"entity_type\": \"post\",\n    \"attributes\": {\n        \"id\": \"post_67890\",\n        \"image\": {\n            \"value\": \"https://cdn.example.com/images/photo.jpg\",\n            \"mime_type\": \"image/jpeg\",\n            \"hashes\": {\n                \"md5\": \"d41d8cd98f00b204e9800998ecf8427e\"\n            }\n        },\n        \"image_gallery\": [{\n            \"value\": \"https://cdn.example.com/gallery/img1.jpg\",\n            \"mime_type\": \"image/jpeg\",\n            \"hashes\": {\n                \"md5\": \"d41d8cd98f00b204e9800998ecf8427e\",\n                \"sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n                \"pdq\": \"f8f8f0e0c0c0a0a090908080f8f8f0e0c0c0a0a090908080f8f8f0e0c0c0a0a0\"\n            }\n        }]\n    }\n}\n```",
+        "tags": [
+          "Graph"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEntitiesAndRelationshipsSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/policies/": {
+      "get": {
+        "operationId": "stratus_api_policies_policies",
+        "summary": "Policies",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "customer_ref",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Ref"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicySchema"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns all top-level policies. Each policy may include further nested policies.\n\nPass `?customer_ref=<value>` to look up policies by their configured customer\nreference. The filter matches policies at any depth (top-level or nested) and\nreturns them as a flat list. Empty string is treated as no filter. Returns an\nempty list (not 404) when nothing matches.",
+        "tags": [
+          "Policies"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "stratus_api_policies_create_policy",
+        "summary": "Create Policy",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Create a new policy.\n\nIts status can be one of DRAFT, PUBLISHED, or ARCHIVED.",
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/policies/export/": {
+      "get": {
+        "operationId": "stratus_api_policies_export_policy_file",
+        "summary": "Export Policy File",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "policy_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Policy Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "include_ancestors",
+            "schema": {
+              "default": true,
+              "title": "Include Ancestors",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return a policies.json or policies-subset.json attachment in the policy importer format.\n\nThe export includes ancestors of selected policies unless include_ancestors\nis false. Omitting policy_id exports all policies regardless of include_ancestors.",
+        "tags": [
+          "Policies"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "stratus_api_policies_export_policy_file_post",
+        "summary": "Export Policy File Post",
+        "parameters": [],
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return an importer-compatible policy export attachment for the selection.",
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyExportRequestSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/policies/import/": {
+      "post": {
+        "operationId": "stratus_api_policies_import_new_policy_file",
+        "summary": "Import New Policy File",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportNewPoliciesResponseSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Import an accepted policy export by adding Policies that do not already exist and updating the name and description of Policies matched by external_id.\n\nThis endpoint never deletes Policies. It changes an existing Policy only to\nupdate its name or description, or to clear `requires_confirmation` when the\nPolicy gets a new child. A blank description in the file keeps the current\ndescription. Existing actions, tags, and severities are linked or created as\nneeded; existing related records are not modified.\n\nEvery policy in the file must have a unique external_id; files that omit one,\nrepeat one, or reuse an existing policy's name under a different external_id\nare rejected without changes.",
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/policies/{policy_id}/": {
+      "get": {
+        "operationId": "stratus_api_policies_policy",
+        "summary": "Policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Policies"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "stratus_api_policies_update_policy",
+        "summary": "Update Policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Update an existing policy.\n\nIts status can be one of DRAFT, PUBLISHED, or ARCHIVED.\n\nParent policy can be removed by setting `parent_external_id` to `null`.\nIf unspecified, any existing parent policy remains unchanged.\n\n`enforcement_actions` replaces the policy's enforcement actions. An empty\nlist clears them. If unspecified or `null`, the policy's enforcement actions\nremain unchanged.\n\n`allowed_entity_types` replaces the entity types the policy can be applied\nto. An empty list gives it the same entity types as its parent policy,\nwhich is every entity type when no policy above it is limited. If\nunspecified or `null`, the policy's entity types remain unchanged.",
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionalPolicyCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/enforcement-actions/": {
+      "get": {
+        "operationId": "stratus_api_enforcement_actions_list_enforcement_actions",
+        "summary": "List Enforcement Actions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnforcementActionSchema"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Policies"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "stratus_api_enforcement_actions_create_enforcement_action",
+        "summary": "Create Enforcement Action",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementActionSchema"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnforcementActionCreateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/enforcement-actions/{slug}/": {
+      "get": {
+        "operationId": "stratus_api_enforcement_actions_get_enforcement_action",
+        "summary": "Get Enforcement Action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementActionSchema"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Policies"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "stratus_api_enforcement_actions_update_enforcement_action",
+        "summary": "Update Enforcement Action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementActionSchema"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Policies"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnforcementActionUpdateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/decision/": {
+      "post": {
+        "operationId": "queues_api_jobs_create_decision_on_job",
+        "summary": "Create Decision On Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateDecisionOnJobResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a decision on a job in Cinder. The job must be opened or assigned for the decision to be created.\n\nSee the `create_decision` endpoint for more information.",
+        "tags": [
+          "Jobs",
+          "Decisions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDecisionBaseSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/": {
+      "patch": {
+        "operationId": "queues_api_jobs_update_job",
+        "summary": "Update Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Updates the priority and/or tags of a given job.\n\nIf the job is already cancelled or closed, the job will not be updated.\nIf tag_names is provided, it will replace all existing tags on the job.\nAll tag names must exist.",
+        "tags": [
+          "Jobs"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobUpdateSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel/": {
+      "post": {
+        "operationId": "queues_api_jobs_cancel_job",
+        "summary": "Cancel Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Cancels the given job.\n\nIf the job is already cancelled or closed, the job will not be updated.\n\nIf the job is currently assigned to a user, the user will be unassigned then the job will be\ncancelled.",
+        "tags": [
+          "Jobs"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/JobCancelSchema"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/decisions/": {
+      "get": {
+        "operationId": "queues_api_decisions_decisions",
+        "summary": "Decisions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "created_at__lt",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At  Lt"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "created_at__gt",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created At  Gt"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "job_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The external ID of a job to get decisions for.",
+              "q": "job__external_id",
+              "title": "Job Id"
+            },
+            "required": false,
+            "description": "The external ID of a job to get decisions for."
+          },
+          {
+            "in": "query",
+            "name": "job_category",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/JobCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "q": "job__job_category"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "queue",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The slug of a queue to get decisions for.",
+              "q": "job__queue__slug",
+              "title": "Queue"
+            },
+            "required": false,
+            "description": "The slug of a queue to get decisions for."
+          },
+          {
+            "in": "query",
+            "name": "entity_schema",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The schema of the entity to get decisions for.",
+              "q": "entity__entity_schema__slug",
+              "title": "Entity Schema"
+            },
+            "required": false,
+            "description": "The schema of the entity to get decisions for."
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ID of the entity to get decisions for.",
+              "q": "entity__entity_id",
+              "title": "Entity Id"
+            },
+            "required": false,
+            "description": "The ID of the entity to get decisions for."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedDecisionSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns decisions made in Cinder.\n\nDeprecated: use [`GET /api/v2/decisions/`](/api-reference/decisions/list-decisions)\ninstead. The v2 endpoint uses cursor-based pagination and returns a streamlined\ndecision schema.",
+        "tags": [
+          "Decisions"
+        ],
+        "deprecated": true,
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/decisions/{decision_id}/": {
+      "get": {
+        "operationId": "queues_api_decisions_view_decision",
+        "summary": "View Decision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns information about a single decision.\n\nExample response:\n```\n{\n    \"user\": \"user@example.com\",\n    \"queue_slug\": \"images\",\n    \"job_id\": \"2d9e46ad-02f2-4965-8b83-f01fbec60134\",\n    \"uuid\": \"3a731dcc-d02a-4619-b738-35c3415201cd\",\n    \"applied_policies\": [\n        {\n            \"uuid\": \"cdd8902a-a6d0-45fa-a86c-8eda6fae02f0\",\n            \"name\": \"Adult Content Policy\",\n            \"is_illegal\": false,\n            \"parent_uuid\": null,\n            \"enforcement_actions\": [\n                \"remove-content\"\n            ]\n        },\n        {\n            \"uuid\": \"f257bef3-5387-4214-aa61-0c6afc127db9\",\n            \"name\": \"Sexual Content\",\n            \"is_illegal\": false,\n            \"parent_uuid\": \"cdd8902a-a6d0-45fa-a86c-8eda6fae02f0\",\n            \"enforcement_actions\": [\n                \"remove-content\"\n            ]\n        }\n    ],\n    \"applied_actions\": [\n        \"remove-content\",\n        \"remove-content\"\n    ],\n    \"entity\": {\n        \"entity_type\": \"image\",\n        \"attributes\": {\n            \"id\": \"0d9c8adb-aeee-467a-b7a7-79990d763325\",\n            \"object_url\": \"https://images.example.com/image.jpg\",\n            \"caption\": \"A caption about the image\",\n            \"ip_address_uploaded\": \"59.219.168.76\",\n            \"media\": {\n                \"value\": \"https://images.example.com/image.jpg\",\n                \"mime_type\": \"image/jpeg\",\n                \"transcripts\": null\n            },\n            \"created\": \"2025-07-12T19:24:22.875324\"\n        },\n        \"classifier_scores\": null\n    },\n    \"entity_slug\": \"image\",\n    \"entity_id\": \"0d9c8adb-aeee-467a-b7a7-79990d763325\",\n    \"handle_time_seconds\": 25,\n    \"resolution_time_seconds\": 6464887,\n    \"notes\": \"\",\n    \"is_training\": false,\n    \"previous_decision_id\": null,\n    \"next_decision_id\": null,\n    \"form_submissions\": [\n        {\n            \"id\": \"c4fa66a7-91c6-4ae9-9dd1-42a1c60c2006\",\n            \"value\": {\n                \"field_slug\": \"field_value\"\n            }\n        }\n    ],\n    \"created_at\": \"2025-07-29T17:49:06.700Z\",\n    \"decision_type\": \"queue_review\",\n    \"job_assigned_at\": \"2025-07-29T17:48:41.154Z\",\n    \"typed_metadata\": {\n        \"legacy_decision_labels\": null,\n        \"policy_map\": null,\n        \"escalation_details\": null\n    }\n}\n```",
+        "tags": [
+          "Decisions"
+        ],
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/decisions/{decision_id}/override/": {
+      "post": {
+        "operationId": "queues_api_decisions_override_decision",
+        "summary": "Override Decision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Overrides a decision made in Cinder.\n\nNote: This endpoint does not currently include form submissions in its response, as\nform submissions are related to the original decision.",
+        "tags": [
+          "Decisions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDecisionBaseSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/appeal/": {
+      "post": {
+        "operationId": "queues_api_appeals_create_appeal",
+        "summary": "Create Appeal",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a new appeal and job in the queue specified by `queue_slug`. Queue cannot be in archived state.\nIf an existing appeal job is open, the new appeal will instead be added to it\n(regardless of queue or assigned user).\n\nThe `appealer_entity_type` must be the name of an entity type in your schema, e.g. `user`.\n\nThe `decision_to_appeal_id` must be the ID of the decision that is being appealed.\n\nThe value of `appeal_source` is used for metrics breakdown and to provide context in\nthe appeal job view.\n\nAppeals can be prioritized in the selected queue by using the optional `priority` field. There are 4\npriority categories:\n  - 0: Low (Default)\n  - 1: Medium\n  - 2: High\n  - 3: Critical\n\nThe response body includes:\n- `job_external_id` is the identifier of the job that the appeal references. This was previously `external_id`.\n- All other fields in the response body are deprecated and their use discouraged. Please migrate off of them as soon as possible.\n\nThis endpoint supports the [`Idempotency-Key`](/api-reference/idempotency) header for safe retries.\n\nEdge cases:\n- A decision can still be appealed after it has been overridden. The appeal stays\n  attached to `decision_to_appeal_id`, and its outcome is judged against that\n  decision rather than against the override.\n- The same appealing entity can appeal a decision chain again. While an appeal job\n  on the chain is open, the new appeal joins it; otherwise a new appeal job is created.",
+        "tags": [
+          "Appeals"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppealSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/appeal/by-jobs/": {
+      "post": {
+        "operationId": "queues_api_appeals_create_appeal_by_jobs",
+        "summary": "Create Appeal By Jobs",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAppealByJobsResponseSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorSchema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppealErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates an appeal for every eligible latest PRODUCTION decision from each job in\n`job_ids`. Use this when a single enforcement action is backed by multiple\ndecisions on a job and the user appeals the enforcement as a whole.\n\nAccepts the same fields as `POST /appeal/` except that `job_ids` (at most 10)\nreplaces `decision_to_appeal_id`. All created appeals share the same queue,\nappealer, reasoning, and other fields. If a `target` is provided, the same\ntarget must match every appealed decision. If it does not match any one of\nthem, the entire request returns 422 and no appeals are created.\n\nThe response contains one result per latest PRODUCTION decision on each job:\n- `job_id`: the requested job from `job_ids`.\n- `decision_to_appeal_id`: the current PRODUCTION decision being appealed, which\n  may belong to a different job or have no job when following appeal lineage.\n- `status`: `created` for a new appeal, or `already_appealed` when requested jobs\n  resolve to the same latest decision within this request (the first appeal is\n  referenced instead).\n- `appeal_job_external_id`: the job that the appeal references.\n- `appeal_decision_external_id`: the decision resolving the appeal, if any.\n\nThis endpoint supports the [`Idempotency-Key`](/api-reference/idempotency) header for safe retries.\n\nEdge cases:\n- If any job ID does not exist, or has no eligible PRODUCTION decision, a 422 error\n  code is returned and no appeals are created.\n- Cinder follows each linked decision chain to the end, including appeal\n  rulings, workflow decisions, and manual overrides. If the final decision is\n  a production decision, Cinder appeals it even if it is on another job or\n  has no job.\n- If Cinder finds a newer decision in the chain that it could not reach by\n  following the links, it returns 409 with details of that decision. No appeals\n  are created.",
+        "tags": [
+          "Appeals"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppealByJobsSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AuthBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReportSchema": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id"
+        ],
+        "title": "ReportSchema",
+        "type": "object"
+      },
+      "ValidationErrorSchema": {
+        "description": "422 body for endpoints that validate entity attributes.\n\nvalidation_errors is the machine-readable form of detail: one entry per\nfailure with {field, path, code, message, ctx}. Null on 422s that are\nnot attribute-validation failures.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          },
+          "validation_errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Errors"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationErrorSchema",
+        "type": "object"
+      },
+      "ErrorSchema": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorSchema",
+        "type": "object"
+      },
+      "ClassifierScoreApiSchema": {
+        "properties": {
+          "attributes": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Attributes",
+            "type": "array"
+          },
+          "groups": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Score"
+              },
+              "type": "object"
+            },
+            "title": "Groups",
+            "type": "object"
+          }
+        },
+        "required": [
+          "attributes",
+          "groups"
+        ],
+        "title": "ClassifierScoreApiSchema",
+        "type": "object"
+      },
+      "CreateEntitiesAndRelationshipsSchema": {
+        "properties": {
+          "entities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EntityApiInputSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entities"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RelationshipApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships"
+          }
+        },
+        "title": "CreateEntitiesAndRelationshipsSchema",
+        "type": "object"
+      },
+      "CreateReportSchema": {
+        "properties": {
+          "queue_slug": {
+            "title": "Queue Slug",
+            "type": "string"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "entity": {
+            "additionalProperties": true,
+            "description": "Attributes of the reported entity, matching your schema. Optional `hashes` map on media attributes and each item in a list-of-media attribute. Keys are algorithm names such as `md5`, `sha256`, or `pdq`; values are the corresponding hash strings. Multiple algorithms may be provided on the same media item.",
+            "title": "Entity",
+            "type": "object"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "report_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Metadata"
+          },
+          "reporter": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The User entity who reported this content. This will add a `reporter_of` relationship between the reported entity and the reporter. The reporter will be included in the outgoing webhook when a decision is made.",
+            "title": "Reporter"
+          },
+          "classifier_scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClassifierScoreApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Scores"
+          },
+          "tag_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "List of tag names to add to the job. If a job already exists, tags will be added to it (not replaced). All tag names must exist.",
+            "title": "Tag Names"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreateEntitiesAndRelationshipsSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "reported_attribute_slugs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "List of attribute slugs that are being reported. These are used to highlight specific attributes of the reported entity that are relevant to the report.",
+            "title": "Reported Attribute Slugs"
+          }
+        },
+        "required": [
+          "queue_slug",
+          "entity_type",
+          "entity"
+        ],
+        "title": "CreateReportSchema",
+        "type": "object"
+      },
+      "EntityApiInputSchema": {
+        "description": "Input-only extension of EntityApiSchema that accepts an optional source timestamp.\n\nUse this for write endpoints (e.g. POST /graph/). It must NOT be used as an\noutput schema because the timestamp field should not appear in API responses.",
+        "properties": {
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "description": "Entity attributes matching your schema. Optional `hashes` map on media attributes and each item in a list-of-media attribute. Keys are algorithm names such as `md5`, `sha256`, or `pdq`; values are the corresponding hash strings. Multiple algorithms may be provided on the same media item.",
+            "title": "Attributes",
+            "type": "object"
+          },
+          "classifier_scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClassifierScoreApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Scores"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "entity_type",
+          "attributes"
+        ],
+        "title": "EntityApiInputSchema",
+        "type": "object"
+      },
+      "RelationshipApiSchema": {
+        "properties": {
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          },
+          "relationship_type": {
+            "title": "Relationship Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_type",
+          "target_id",
+          "target_type",
+          "relationship_type"
+        ],
+        "title": "RelationshipApiSchema",
+        "type": "object"
+      },
+      "Score": {
+        "properties": {
+          "score": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Score",
+            "type": "number"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "inference_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Id"
+          }
+        },
+        "required": [
+          "score"
+        ],
+        "title": "Score",
+        "type": "object"
+      },
+      "BulkCreateReportResponseSchema": {
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSchema"
+            },
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
+        ],
+        "title": "BulkCreateReportResponseSchema",
+        "type": "object"
+      },
+      "BulkCreateReportSchema": {
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/CreateReportSchema"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
+        ],
+        "title": "BulkCreateReportSchema",
+        "type": "object"
+      },
+      "AppliedPolicySchema": {
+        "properties": {
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "parent_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Uuid"
+          },
+          "enforcement_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 1000,
+            "title": "Name",
+            "type": "string"
+          },
+          "is_illegal": {
+            "default": false,
+            "title": "Is Illegal",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uuid",
+          "enforcement_actions",
+          "name"
+        ],
+        "title": "AppliedPolicySchema",
+        "type": "object"
+      },
+      "CreateDecisionResponseSchema": {
+        "properties": {
+          "entity_slug": {
+            "title": "Entity Slug",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "applied_policies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AppliedPolicySchema"
+            },
+            "title": "Applied Policies",
+            "type": "array"
+          },
+          "enforcement_actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EnforcementActionSchema"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          },
+          "typed_metadata": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typed Metadata"
+          }
+        },
+        "required": [
+          "entity_slug",
+          "entity_id",
+          "uuid"
+        ],
+        "title": "CreateDecisionResponseSchema",
+        "type": "object"
+      },
+      "EnforcementActionSchema": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "description": "This is the string that will be sent back to the client via webhook, which will denote what type of action they should take.",
+            "maxLength": 100,
+            "title": "Slug",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "EnforcementActionSchema",
+        "type": "object"
+      },
+      "CreateDecisionSchema": {
+        "properties": {
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "policy_uuids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Uuids"
+          },
+          "enforcement_actions_slugs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforcement Actions Slugs"
+          },
+          "enforcement_actions_update_strategy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnforcementActionUpdateStrategy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of the Cinder reviewer who made this decision in your own tool. Cinder records them as the decision's creator. The decision stays an API decision and also records the API token. Requires the `decision.create_on_behalf_of` permission, granted by name.",
+            "title": "Reviewer Email"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "title": "Metadata"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "entity": {
+            "additionalProperties": true,
+            "title": "Entity",
+            "type": "object"
+          }
+        },
+        "required": [
+          "entity_type",
+          "entity"
+        ],
+        "title": "CreateDecisionSchema",
+        "type": "object"
+      },
+      "EnforcementActionUpdateStrategy": {
+        "enum": [
+          "append",
+          "set"
+        ],
+        "title": "EnforcementActionUpdateStrategy",
+        "type": "string"
+      },
+      "EntityFilter": {
+        "properties": {
+          "created_at__lt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At  Lt"
+          },
+          "created_at__gt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At  Gt"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filter entities by queue slugs (can specify multiple)",
+            "q": "job__queue__slug__in",
+            "title": "Queue"
+          },
+          "job_status": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/JobStatus"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filter entities by job statuses (can specify multiple)",
+            "q": "job__status__in",
+            "title": "Job Status"
+          }
+        },
+        "title": "EntityFilter",
+        "type": "object"
+      },
+      "Input": {
+        "properties": {
+          "limit": {
+            "default": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "Input",
+        "type": "object"
+      },
+      "JobStatus": {
+        "enum": [
+          "open",
+          "assigned",
+          "partially_answered",
+          "closed",
+          "cancelled",
+          "paused"
+        ],
+        "title": "JobStatus",
+        "type": "string"
+      },
+      "EntityApiSchema": {
+        "properties": {
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "description": "Entity attributes matching your schema. Optional `hashes` map on media attributes and each item in a list-of-media attribute. Keys are algorithm names such as `md5`, `sha256`, or `pdq`; values are the corresponding hash strings. Multiple algorithms may be provided on the same media item.",
+            "title": "Attributes",
+            "type": "object"
+          },
+          "classifier_scores": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClassifierScoreApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Scores"
+          }
+        },
+        "required": [
+          "entity_type",
+          "attributes"
+        ],
+        "title": "EntityApiSchema",
+        "type": "object"
+      },
+      "PagedEntityApiSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EntityApiSchema"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PagedEntityApiSchema",
+        "type": "object"
+      },
+      "EntityProcessingResponse": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "EntityProcessingResponse",
+        "type": "object"
+      },
+      "DeleteEntityResponse": {
+        "properties": {
+          "success": {
+            "const": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "deletions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "deprecated": true,
+            "title": "Deletions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "success",
+          "deletions"
+        ],
+        "title": "DeleteEntityResponse",
+        "type": "object"
+      },
+      "DeletionCascadeConfig": {
+        "properties": {
+          "relationship_schema": {
+            "title": "Relationship Schema",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/RelationshipDirection"
+          },
+          "related_entity_schema": {
+            "title": "Related Entity Schema",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relationship_schema",
+          "direction",
+          "related_entity_schema"
+        ],
+        "title": "DeletionCascadeConfig",
+        "type": "object"
+      },
+      "DeletionConfig": {
+        "properties": {
+          "cascades": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeletionCascadeConfig"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cascades"
+          },
+          "is_url_safe_base64": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": false,
+            "title": "Is Url Safe Base64"
+          }
+        },
+        "title": "DeletionConfig",
+        "type": "object"
+      },
+      "RelationshipDirection": {
+        "enum": [
+          "incoming",
+          "outgoing"
+        ],
+        "title": "RelationshipDirection",
+        "type": "string"
+      },
+      "EntityNoteApiSchema": {
+        "properties": {
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "ID"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Content"
+          }
+        },
+        "required": [
+          "created_by"
+        ],
+        "title": "EntityNoteApiSchema",
+        "type": "object"
+      },
+      "CreateEntityNoteApiSchema": {
+        "properties": {
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "is_url_safe_base64": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": false,
+            "title": "Is Url Safe Base64"
+          }
+        },
+        "required": [
+          "created_by",
+          "content"
+        ],
+        "title": "CreateEntityNoteApiSchema",
+        "type": "object"
+      },
+      "UpdateEntityNoteApiSchema": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "is_url_safe_base64": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": false,
+            "title": "Is Url Safe Base64"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "UpdateEntityNoteApiSchema",
+        "type": "object"
+      },
+      "EntityPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EntityApiSchema"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "EntityPage",
+        "type": "object"
+      },
+      "AttributeSchemaResponse": {
+        "properties": {
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "attribute_type": {
+            "description": "The type of the attribute",
+            "title": "Attribute Type",
+            "type": "string"
+          },
+          "attribute_sub_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sub-type of the attribute, e.g. a list of strings",
+            "title": "Attribute Sub Type"
+          }
+        },
+        "required": [
+          "slug",
+          "label",
+          "attribute_type"
+        ],
+        "title": "AttributeSchemaResponse",
+        "type": "object"
+      },
+      "EntitySchemaResponse": {
+        "properties": {
+          "attribute_schemas": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeSchemaResponse"
+            },
+            "title": "Attribute Schemas",
+            "type": "array"
+          },
+          "title_attribute": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributeSchemaResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribute_schemas",
+          "title_attribute",
+          "slug",
+          "label"
+        ],
+        "title": "EntitySchemaResponse",
+        "type": "object"
+      },
+      "RelationshipPairsSchemaResponse": {
+        "properties": {
+          "source_slug": {
+            "title": "Source Slug",
+            "type": "string"
+          },
+          "target_slug": {
+            "title": "Target Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_slug",
+          "target_slug"
+        ],
+        "title": "RelationshipPairsSchemaResponse",
+        "type": "object"
+      },
+      "RelationshipSchemaResponse": {
+        "properties": {
+          "entity_pairs_by_slug": {
+            "items": {
+              "$ref": "#/components/schemas/RelationshipPairsSchemaResponse"
+            },
+            "title": "Entity Pairs By Slug",
+            "type": "array"
+          },
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "reverse_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The human-readable name of the reverse relationship type (from target to source), e.g. 'Owned by'",
+            "title": "Reverse Label"
+          }
+        },
+        "required": [
+          "entity_pairs_by_slug",
+          "slug",
+          "label"
+        ],
+        "title": "RelationshipSchemaResponse",
+        "type": "object"
+      },
+      "SchemaResponse": {
+        "properties": {
+          "entity_schemas": {
+            "items": {
+              "$ref": "#/components/schemas/EntitySchemaResponse"
+            },
+            "title": "Entity Schemas",
+            "type": "array"
+          },
+          "relationship_schemas": {
+            "items": {
+              "$ref": "#/components/schemas/RelationshipSchemaResponse"
+            },
+            "title": "Relationship Schemas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_schemas",
+          "relationship_schemas"
+        ],
+        "title": "SchemaResponse",
+        "type": "object"
+      },
+      "EntitySchemaUpdateSchema": {
+        "properties": {
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "EntitySchemaUpdateSchema",
+        "type": "object"
+      },
+      "RelationshipSchemaUpdateSchema": {
+        "properties": {
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "reverse_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The human-readable name of the reverse relationship type (from target to source), e.g. 'Owned by'",
+            "title": "Reverse Label"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "RelationshipSchemaUpdateSchema",
+        "type": "object"
+      },
+      "EntitySchemaCreateSchema": {
+        "properties": {
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "EntitySchemaCreateSchema",
+        "type": "object"
+      },
+      "AttributeSchemaCreateSchema": {
+        "properties": {
+          "attribute_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributeTypes"
+              },
+              {
+                "const": "json",
+                "type": "string"
+              }
+            ],
+            "title": "Attribute Type"
+          },
+          "attribute_sub_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttributeTypes"
+              },
+              {
+                "const": "json",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute Sub Type"
+          },
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribute_type",
+          "slug",
+          "label"
+        ],
+        "title": "AttributeSchemaCreateSchema",
+        "type": "object"
+      },
+      "AttributeTypes": {
+        "enum": [
+          "string",
+          "boolean",
+          "email",
+          "ip",
+          "url",
+          "integer",
+          "datetime",
+          "dict",
+          "list",
+          "media",
+          "float"
+        ],
+        "title": "AttributeTypes",
+        "type": "string"
+      },
+      "AttributeSchemaUpdateSchema": {
+        "properties": {
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "AttributeSchemaUpdateSchema",
+        "type": "object"
+      },
+      "RelationshipSchemaCreateSchema": {
+        "properties": {
+          "slug": {
+            "description": "The slug that identifies the schema",
+            "title": "Slug",
+            "type": "string"
+          },
+          "label": {
+            "description": "The human-readable name of the schema, e.g. \"Image\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "reverse_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The human-readable name of the reverse relationship type (from target to source), e.g. 'Owned by'",
+            "title": "Reverse Label"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "RelationshipSchemaCreateSchema",
+        "type": "object"
+      },
+      "AddSourceOrTargetEntitySchema": {
+        "properties": {
+          "entity_schema_slug": {
+            "title": "Entity Schema Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_schema_slug"
+        ],
+        "title": "AddSourceOrTargetEntitySchema",
+        "type": "object"
+      },
+      "CreateEntitiesAndRelationshipsResponseSchema": {
+        "properties": {
+          "success": {
+            "const": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "entities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EntityApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entities"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RelationshipApiSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "title": "CreateEntitiesAndRelationshipsResponseSchema",
+        "type": "object"
+      },
+      "PolicyFilterSchema": {
+        "properties": {
+          "customer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Ref"
+          }
+        },
+        "title": "PolicyFilterSchema",
+        "type": "object"
+      },
+      "PolicySchema": {
+        "properties": {
+          "last_updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusSchema"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "description": {
+            "description": "The main text of the policy, in Markdown format.",
+            "title": "Description",
+            "type": "string"
+          },
+          "nested_policies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PolicySchema"
+            },
+            "title": "Nested Policies",
+            "type": "array"
+          },
+          "labels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TagSchema"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TagSchema"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "enforcement_actions": {
+            "items": {
+              "$ref": "#/components/schemas/EnforcementActionSchema"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          },
+          "public_name": {
+            "title": "Public Name",
+            "type": "string"
+          },
+          "public_description": {
+            "title": "Public Description",
+            "type": "string"
+          },
+          "customer_ref": {
+            "title": "Customer Ref",
+            "type": "string"
+          },
+          "allowed_entity_types": {
+            "description": "Slugs of the entity types this policy can be applied to. A policy has the same entity types as its parent unless it has been limited to fewer. Empty means every entity type.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Entity Types",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 1000,
+            "title": "Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "is_illegal": {
+            "default": false,
+            "title": "Is Illegal",
+            "type": "boolean"
+          },
+          "is_non_violating": {
+            "default": false,
+            "title": "Is Non Violating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "uuid",
+          "parent",
+          "description",
+          "enforcement_actions",
+          "public_name",
+          "public_description",
+          "customer_ref",
+          "allowed_entity_types",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PolicySchema",
+        "type": "object"
+      },
+      "StatusSchema": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "StatusSchema",
+        "type": "object"
+      },
+      "TagSchema": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional description of what this tag represents",
+            "title": "Description"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TagSchema",
+        "type": "object"
+      },
+      "UserSchema": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "ID"
+          },
+          "email": {
+            "maxLength": 254,
+            "title": "Email Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "UserSchema",
+        "type": "object"
+      },
+      "PolicyCreateSchema": {
+        "properties": {
+          "public_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Name"
+          },
+          "public_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Description"
+          },
+          "customer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Ref"
+          },
+          "enforcement_actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforcement Actions"
+          },
+          "parent_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent External Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "allowed_entity_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Slugs of the entity types this policy can be applied to. An empty list, or the same entity types as the parent policy, gives the policy the same entity types as its parent, which is every entity type when no policy above it is limited. A policy can only narrow its parent's entity types, and a non-violating policy cannot be limited.",
+            "title": "Allowed Entity Types"
+          },
+          "name": {
+            "maxLength": 1000,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_illegal": {
+            "default": false,
+            "title": "Is Illegal",
+            "type": "boolean"
+          },
+          "is_non_violating": {
+            "default": false,
+            "title": "Is Non Violating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PolicyCreateSchema",
+        "type": "object"
+      },
+      "PolicyExportRequestSchema": {
+        "properties": {
+          "policy_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Policy Ids",
+            "type": "array"
+          },
+          "include_ancestors": {
+            "default": true,
+            "title": "Include Ancestors",
+            "type": "boolean"
+          }
+        },
+        "title": "PolicyExportRequestSchema",
+        "type": "object"
+      },
+      "CreatedPolicyResponseSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name"
+          }
+        },
+        "required": [
+          "name",
+          "parent_name"
+        ],
+        "title": "CreatedPolicyResponseSchema",
+        "type": "object"
+      },
+      "DescriptionChangeResponseSchema": {
+        "properties": {
+          "previous": {
+            "title": "Previous",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          }
+        },
+        "required": [
+          "previous",
+          "current"
+        ],
+        "title": "DescriptionChangeResponseSchema",
+        "type": "object"
+      },
+      "ImportNewPoliciesResponseSchema": {
+        "properties": {
+          "created": {
+            "items": {
+              "$ref": "#/components/schemas/CreatedPolicyResponseSchema"
+            },
+            "title": "Created",
+            "type": "array"
+          },
+          "updated": {
+            "items": {
+              "$ref": "#/components/schemas/UpdatedPolicyResponseSchema"
+            },
+            "title": "Updated",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedPolicyResponseSchema"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "skipped"
+        ],
+        "title": "ImportNewPoliciesResponseSchema",
+        "type": "object"
+      },
+      "SkippedPolicyResponseSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "SkippedPolicyResponseSchema",
+        "type": "object"
+      },
+      "UpdatedPolicyResponseSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Name"
+          },
+          "description_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DescriptionChangeResponseSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "previous_name",
+          "description_change"
+        ],
+        "title": "UpdatedPolicyResponseSchema",
+        "type": "object"
+      },
+      "OptionalPolicyCreateSchema": {
+        "properties": {
+          "public_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Name"
+          },
+          "public_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Description"
+          },
+          "customer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Ref"
+          },
+          "enforcement_actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforcement Actions"
+          },
+          "parent_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent External Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "allowed_entity_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Entity Types"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_illegal": {
+            "title": "Is Illegal",
+            "type": "boolean"
+          },
+          "is_non_violating": {
+            "title": "Is Non Violating",
+            "type": "boolean"
+          }
+        },
+        "title": "OptionalPolicyCreateSchema",
+        "type": "object"
+      },
+      "EnforcementActionCreateSchema": {
+        "properties": {
+          "slug": {
+            "description": "This is the string that will be sent back to the client via webhook, which will denote what type of action they should take.",
+            "maxLength": 100,
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "EnforcementActionCreateSchema",
+        "type": "object"
+      },
+      "EnforcementActionUpdateSchema": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EnforcementActionUpdateSchema",
+        "type": "object"
+      },
+      "CreateDecisionOnJobResponseSchema": {
+        "properties": {
+          "entity_slug": {
+            "title": "Entity Slug",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "applied_policies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AppliedPolicySchema"
+            },
+            "title": "Applied Policies",
+            "type": "array"
+          },
+          "enforcement_actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EnforcementActionSchema"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          },
+          "typed_metadata": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typed Metadata"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_slug",
+          "entity_id",
+          "uuid",
+          "job_id"
+        ],
+        "title": "CreateDecisionOnJobResponseSchema",
+        "type": "object"
+      },
+      "CreateDecisionBaseSchema": {
+        "properties": {
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "policy_uuids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Uuids"
+          },
+          "enforcement_actions_slugs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforcement Actions Slugs"
+          },
+          "enforcement_actions_update_strategy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnforcementActionUpdateStrategy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of the Cinder reviewer who made this decision in your own tool. Cinder records them as the decision's creator. The decision stays an API decision and also records the API token. Requires the `decision.create_on_behalf_of` permission, granted by name.",
+            "title": "Reviewer Email"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "title": "Metadata"
+          }
+        },
+        "title": "CreateDecisionBaseSchema",
+        "type": "object"
+      },
+      "JobSchema": {
+        "properties": {
+          "external_id": {
+            "format": "uuid",
+            "title": "External Id",
+            "type": "string"
+          }
+        },
+        "title": "JobSchema",
+        "type": "object"
+      },
+      "JobUpdateSchema": {
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "tag_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag Names"
+          }
+        },
+        "title": "JobUpdateSchema",
+        "type": "object"
+      },
+      "JobCancelSchema": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "JobCancelSchema",
+        "type": "object"
+      },
+      "DecisionFilter": {
+        "properties": {
+          "created_at__lt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At  Lt"
+          },
+          "created_at__gt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At  Gt"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The external ID of a job to get decisions for.",
+            "q": "job__external_id",
+            "title": "Job Id"
+          },
+          "job_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "q": "job__job_category"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The slug of a queue to get decisions for.",
+            "q": "job__queue__slug",
+            "title": "Queue"
+          },
+          "entity_schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The schema of the entity to get decisions for.",
+            "q": "entity__entity_schema__slug",
+            "title": "Entity Schema"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID of the entity to get decisions for.",
+            "q": "entity__entity_id",
+            "title": "Entity Id"
+          }
+        },
+        "title": "DecisionFilter",
+        "type": "object"
+      },
+      "JobCategory": {
+        "enum": [
+          "standard",
+          "appeal",
+          "qa",
+          "qa_gtg",
+          "qa_admin_gtg",
+          "qa_appeal",
+          "golden",
+          "training",
+          "multi_review",
+          "work_review"
+        ],
+        "title": "JobCategory",
+        "type": "string"
+      },
+      "DecisionSchema": {
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          },
+          "source": {
+            "description": "How the decision was made: `manual` for a reviewer in the Cinder UI, `api` for a decision submitted over the API, or `workflow`, `cinder_workflow`, `auto`, or `agent` for automated decisions. An `api` decision can still have a `user` when it was submitted on behalf of a reviewer.",
+            "title": "Source",
+            "type": "string"
+          },
+          "api_token_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the API token that submitted this decision. Null for decisions made before this field existed.",
+            "title": "Api Token Name"
+          },
+          "queue_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Slug"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "applied_policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyApplicationPolicySchema"
+            },
+            "title": "Applied Policies",
+            "type": "array"
+          },
+          "applied_actions": {
+            "description": "Any enforcement actions applied via this decision. Inludes enforcement actions from applied policies as well as any manually added enforcement actions.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Applied Actions",
+            "type": "array"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityApiSchema"
+          },
+          "entity_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Slug"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "handle_time_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle Time Seconds"
+          },
+          "resolution_time_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Time Seconds"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "is_training": {
+            "title": "Is Training",
+            "type": "boolean"
+          },
+          "previous_decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Decision Id"
+          },
+          "next_decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Decision Id"
+          },
+          "form_submissions": {
+            "items": {
+              "$ref": "#/components/schemas/FormSubmissionSchema"
+            },
+            "title": "Form Submissions",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_type": {
+            "title": "Decision Type",
+            "type": "string"
+          },
+          "job_assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Assigned At"
+          },
+          "typed_metadata": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typed Metadata"
+          }
+        },
+        "required": [
+          "source",
+          "uuid",
+          "entity",
+          "notes",
+          "is_training",
+          "created_at",
+          "decision_type"
+        ],
+        "title": "DecisionSchema",
+        "type": "object"
+      },
+      "FormSubmissionSchema": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value that was submitted through the form.",
+            "title": "Value",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "title": "FormSubmissionSchema",
+        "type": "object"
+      },
+      "PagedDecisionSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSchema"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "PagedDecisionSchema",
+        "type": "object"
+      },
+      "PolicyApplicationPolicySchema": {
+        "description": "This isn't actually a model schema because there are no fields we\nwant to directly pull from the PolicyApplication model and Ninja\ndoesn't like that.",
+        "properties": {
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "is_illegal": {
+            "title": "Is Illegal",
+            "type": "boolean"
+          },
+          "parent_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Uuid"
+          },
+          "enforcement_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "is_illegal",
+          "enforcement_actions"
+        ],
+        "title": "PolicyApplicationPolicySchema",
+        "type": "object"
+      },
+      "AppealResponseSchema": {
+        "properties": {
+          "external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "title": "External Id"
+          },
+          "job_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job External Id"
+          },
+          "appeal_decision_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Decision External Id"
+          }
+        },
+        "required": [
+          "external_id"
+        ],
+        "title": "AppealResponseSchema",
+        "type": "object"
+      },
+      "AppealSource": {
+        "enum": [
+          "unknown",
+          "reporter",
+          "subject"
+        ],
+        "title": "AppealSource",
+        "type": "string"
+      },
+      "CreateAppealSchema": {
+        "properties": {
+          "queue_slug": {
+            "title": "Queue Slug",
+            "type": "string"
+          },
+          "appealer_entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appealer Entity Type"
+          },
+          "appealer_entity": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appealer Entity"
+          },
+          "appeal_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppealSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "unknown"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "assign_to_original_decision_maker": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assign To Original Decision Maker"
+          },
+          "appeal_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Metadata"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "enforcement_action": "#/components/schemas/EnforcementActionAppealTargetInput",
+                    "report": "#/components/schemas/ReportAppealTargetInput"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EnforcementActionAppealTargetInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReportAppealTargetInput"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "decision_to_appeal_id": {
+            "format": "uuid",
+            "title": "Decision To Appeal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "queue_slug",
+          "decision_to_appeal_id"
+        ],
+        "title": "CreateAppealSchema",
+        "type": "object"
+      },
+      "EnforcementActionAppealTargetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "enforcement_action",
+            "title": "Type",
+            "type": "string"
+          },
+          "entity_id": {
+            "minLength": 1,
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_schema": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Schema"
+          },
+          "enforcement_action_slug": {
+            "minLength": 1,
+            "title": "Enforcement Action Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "entity_id",
+          "enforcement_action_slug"
+        ],
+        "title": "EnforcementActionAppealTargetInput",
+        "type": "object"
+      },
+      "ReportAppealTargetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "report",
+            "title": "Type",
+            "type": "string"
+          },
+          "report_id": {
+            "exclusiveMinimum": 0,
+            "title": "Report Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "report_id"
+        ],
+        "title": "ReportAppealTargetInput",
+        "type": "object"
+      },
+      "AppealByJobsResultSchema": {
+        "description": "Outcome for a single PRODUCTION decision on an appealed job.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "decision_to_appeal_id": {
+            "format": "uuid",
+            "title": "Decision To Appeal Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "created",
+              "already_appealed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "appeal_job_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Job External Id"
+          },
+          "appeal_decision_external_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Decision External Id"
+          }
+        },
+        "required": [
+          "job_id",
+          "decision_to_appeal_id",
+          "status"
+        ],
+        "title": "AppealByJobsResultSchema",
+        "type": "object"
+      },
+      "CreateAppealByJobsResponseSchema": {
+        "description": "Result of an appeal-by-jobs call, one entry per decision.",
+        "properties": {
+          "appeals": {
+            "items": {
+              "$ref": "#/components/schemas/AppealByJobsResultSchema"
+            },
+            "title": "Appeals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "appeals"
+        ],
+        "title": "CreateAppealByJobsResponseSchema",
+        "type": "object"
+      },
+      "AppealErrorSchema": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          },
+          "latest_decision": {
+            "$ref": "#/components/schemas/DecisionErrorSchema"
+          }
+        },
+        "required": [
+          "detail",
+          "latest_decision"
+        ],
+        "title": "AppealErrorSchema",
+        "type": "object"
+      },
+      "DecisionErrorSchema": {
+        "description": "Plain Schema mirroring DecisionSchema fields for error responses.\n\nDecisionSchema is a ModelSchema whose DjangoGetter-based validation requires\na live ORM instance. This schema accepts pre-resolved keyword arguments so it\ncan be constructed outside a DB transaction and serialized by the @idempotent\ndecorator.",
+        "properties": {
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "api_token_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Token Name"
+          },
+          "queue_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Slug"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "applied_policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyErrorSchema"
+            },
+            "title": "Applied Policies",
+            "type": "array"
+          },
+          "applied_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applied Actions",
+            "type": "array"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/EntityApiSchema"
+          },
+          "entity_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Slug"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "handle_time_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle Time Seconds"
+          },
+          "resolution_time_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Time Seconds"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "is_training": {
+            "title": "Is Training",
+            "type": "boolean"
+          },
+          "previous_decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Decision Id"
+          },
+          "next_decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Decision Id"
+          },
+          "form_submissions": {
+            "items": {
+              "$ref": "#/components/schemas/FormSubmissionErrorSchema"
+            },
+            "title": "Form Submissions",
+            "type": "array"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "decision_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Type"
+          },
+          "job_assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Assigned At"
+          },
+          "typed_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "uuid",
+          "entity",
+          "notes",
+          "is_training"
+        ],
+        "title": "DecisionErrorSchema",
+        "type": "object"
+      },
+      "DecisionMetadata": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "FormSubmissionErrorSchema": {
+        "description": "Plain Schema mirroring FormSubmissionSchema for error responses.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FormSubmissionErrorSchema",
+        "type": "object"
+      },
+      "PolicyErrorSchema": {
+        "description": "Plain Schema mirroring PolicyApplicationPolicySchema for error responses.",
+        "properties": {
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "is_illegal": {
+            "title": "Is Illegal",
+            "type": "boolean"
+          },
+          "parent_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Uuid"
+          },
+          "enforcement_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Enforcement Actions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "is_illegal",
+          "enforcement_actions"
+        ],
+        "title": "PolicyErrorSchema",
+        "type": "object"
+      },
+      "CreateAppealByJobsSchema": {
+        "properties": {
+          "queue_slug": {
+            "title": "Queue Slug",
+            "type": "string"
+          },
+          "appealer_entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appealer Entity Type"
+          },
+          "appealer_entity": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appealer Entity"
+          },
+          "appeal_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppealSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "unknown"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "assign_to_original_decision_maker": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assign To Original Decision Maker"
+          },
+          "appeal_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appeal Metadata"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "enforcement_action": "#/components/schemas/EnforcementActionAppealTargetInput",
+                    "report": "#/components/schemas/ReportAppealTargetInput"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EnforcementActionAppealTargetInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReportAppealTargetInput"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One shared target that must match every appealed decision. If it does not match any one of them, the entire request is rejected with 422 and no appeals are created.",
+            "title": "Target"
+          },
+          "job_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Job Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queue_slug",
+          "job_ids"
+        ],
+        "title": "CreateAppealByJobsSchema",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "AuthBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "servers": []
+}
