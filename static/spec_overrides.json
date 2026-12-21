@@ -1,0 +1,9 @@
+{
+  "_comment": "Corrections where Cinder's spec and its API disagree. scripts/merge_specs.py applies them, and fails if one no longer applies.",
+  "schemas": {
+    "ApiV2Prediction": {
+      "_comment": "The spec requires confidence, but workflow replies omit it and send score instead.",
+      "not_required": ["confidence"]
+    }
+  }
+}

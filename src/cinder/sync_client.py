@@ -7,7 +7,12 @@ from typing import Optional
 import httpx
 
 from .base_client import BaseCinderClient
-from .generated.models import Appeal
+from .base_client import parse_event_reply
+from .generated.models import ApiV2Appeal
+from .generated.models import ApiV2Report
+from .generated.models import ApiV2WorkflowEventNoMatchResponse
+from .generated.models import ApiV2WorkflowEventOkResponse
+from .generated.models import ApiV2WorkflowResult
 from .generated.models import CreateDecisionSchema
 from .generated.models import CreateEntitiesAndRelationshipsResponseSchema
 from .generated.models import CreateEntitiesAndRelationshipsSchema
@@ -15,15 +20,13 @@ from .generated.models import CreateReportSchema
 from .generated.models import CustomerEvent
 from .generated.models import DecisionFilter
 from .generated.models import DecisionSchema
+from .generated.models import EntityApiInputSchema
 from .generated.models import EntityApiSchema
-from .generated.models import PagedAppeal
+from .generated.models import PagedApiV2Appeal
+from .generated.models import PagedApiV2Report
 from .generated.models import PagedDecisionSchema
-from .generated.models import PagedReport
 from .generated.models import RelationshipApiSchema
-from .generated.models import Report
 from .generated.models import SchemaResponse
-from .generated.models import StatusOkResponse
-from .generated.models import WorkflowResult
 
 
 class SyncCinderClient(BaseCinderClient):
@@ -90,7 +93,7 @@ class SyncCinderClient(BaseCinderClient):
     # Reports
     # -------------------------------------------------------------------------
 
-    def create_report(self, report: CreateReportSchema) -> Report:
+    def create_report(self, report: CreateReportSchema) -> ApiV2Report:
         """Create a new report.
 
         Args:
@@ -107,14 +110,14 @@ class SyncCinderClient(BaseCinderClient):
             json=report.model_dump(mode="json", exclude_none=True),
         )
         response.raise_for_status()
-        return Report.model_validate(response.json())
+        return ApiV2Report.model_validate(response.json())
 
     def list_reports(
         self,
         limit: Optional[int] = None,
         offset: Optional[int] = None,
         **filters: Any,
-    ) -> PagedReport:
+    ) -> PagedApiV2Report:
         """List reports with optional filtering.
 
         Args:
@@ -128,7 +131,7 @@ class SyncCinderClient(BaseCinderClient):
         params = self._build_params(limit, offset, **filters)
         response = self.client.get("/api/v1/report/", params=params)
         response.raise_for_status()
-        return PagedReport.model_validate(response.json())
+        return PagedApiV2Report.model_validate(response.json())
 
     # -------------------------------------------------------------------------
     # Decisions
@@ -195,7 +198,7 @@ class SyncCinderClient(BaseCinderClient):
         response.raise_for_status()
         return PagedDecisionSchema.model_validate(response.json())
 
-    def get_decision_reports(self, decision_id: str) -> list[Report]:
+    def get_decision_reports(self, decision_id: str) -> list[ApiV2Report]:
         """Get all reports associated with a decision.
 
         Args:
@@ -209,13 +212,13 @@ class SyncCinderClient(BaseCinderClient):
         """
         response = self.client.get(f"/api/v2/decisions/{decision_id}/reports/")
         response.raise_for_status()
-        return [Report.model_validate(item) for item in response.json()]
+        return [ApiV2Report.model_validate(item) for item in response.json()]
 
     # -------------------------------------------------------------------------
     # Appeals
     # -------------------------------------------------------------------------
 
-    def get_appeal(self, appeal_id: str) -> Appeal:
+    def get_appeal(self, appeal_id: str) -> ApiV2Appeal:
         """Get an appeal by ID.
 
         Args:
@@ -229,14 +232,14 @@ class SyncCinderClient(BaseCinderClient):
         """
         response = self.client.get(f"/api/v1/appeal/{appeal_id}/")
         response.raise_for_status()
-        return Appeal.model_validate(response.json())
+        return ApiV2Appeal.model_validate(response.json())
 
     def list_appeals(
         self,
         limit: Optional[int] = None,
         offset: Optional[int] = None,
         **filters: Any,
-    ) -> PagedAppeal:
+    ) -> PagedApiV2Appeal:
         """List appeals with optional filtering.
 
         Args:
@@ -250,7 +253,7 @@ class SyncCinderClient(BaseCinderClient):
         params = self._build_params(limit, offset, **filters)
         response = self.client.get("/api/v1/appeal/", params=params)
         response.raise_for_status()
-        return PagedAppeal.model_validate(response.json())
+        return PagedApiV2Appeal.model_validate(response.json())
 
     # -------------------------------------------------------------------------
     # Graph Schema
@@ -286,7 +289,7 @@ class SyncCinderClient(BaseCinderClient):
 
     def upsert(
         self,
-        entities: Optional[list[EntityApiSchema]] = None,
+        entities: Optional[list[EntityApiInputSchema | EntityApiSchema]] = None,
         relationships: Optional[list[RelationshipApiSchema]] = None,
     ) -> CreateEntitiesAndRelationshipsResponseSchema:
         """Upsert entities and relationships to the Cinder graph.
@@ -333,7 +336,12 @@ class SyncCinderClient(BaseCinderClient):
             ```
         """
         payload = CreateEntitiesAndRelationshipsSchema(
-            entities=entities,
+            entities=[
+                entity.model_dump() if isinstance(entity, EntityApiSchema) else entity
+                for entity in entities
+            ]
+            if entities is not None
+            else None,
             relationships=relationships,
         )
         response = self.client.post(
@@ -349,7 +357,9 @@ class SyncCinderClient(BaseCinderClient):
     # Events
     # -------------------------------------------------------------------------
 
-    def send_event(self, event: CustomerEvent) -> StatusOkResponse:
+    def send_event(
+        self, event: CustomerEvent
+    ) -> ApiV2WorkflowEventOkResponse | ApiV2WorkflowEventNoMatchResponse:
         """Send an event to Cinder for asynchronous processing.
 
         This endpoint enqueues the event to be processed by workflows. Returns immediately
@@ -359,7 +369,8 @@ class SyncCinderClient(BaseCinderClient):
             event: Customer event data containing event_name, entity, and optional subgraph
 
         Returns:
-            StatusOkResponse indicating the event was enqueued (200) or no enabled
+            ApiV2WorkflowEventOkResponse when the event was enqueued, or
+            ApiV2WorkflowEventNoMatchResponse when no enabled
             workflow exists to process it (202)
 
         Raises:
@@ -383,9 +394,11 @@ class SyncCinderClient(BaseCinderClient):
             json=event.model_dump(mode="json", exclude_none=True),
         )
         response.raise_for_status()
-        return StatusOkResponse.model_validate(response.json())
+        return parse_event_reply(response.json())
 
-    def send_event_sync(self, event: CustomerEvent) -> WorkflowResult | StatusOkResponse:
+    def send_event_sync(
+        self, event: CustomerEvent
+    ) -> ApiV2WorkflowResult | ApiV2WorkflowEventNoMatchResponse:
         """Send an event to Cinder for synchronous processing.
 
         This endpoint processes the event immediately and waits for workflow execution
@@ -396,8 +409,8 @@ class SyncCinderClient(BaseCinderClient):
             event: Customer event data containing event_name, entity, and optional subgraph
 
         Returns:
-            WorkflowResult with workflow execution details (200) or StatusOkResponse
-            if no enabled workflow exists (202)
+            ApiV2WorkflowResult with workflow execution details (200), or
+            ApiV2WorkflowEventNoMatchResponse if no enabled workflow exists (202)
 
         Raises:
             httpx.HTTPStatusError: If the request fails, event is invalid (422),
@@ -414,7 +427,7 @@ class SyncCinderClient(BaseCinderClient):
                     )
                 )
                 result = client.send_event_sync(event)
-                if isinstance(result, WorkflowResult):
+                if isinstance(result, ApiV2WorkflowResult):
                     print(f"Workflow executed: {result.path}")
             ```
         """
@@ -426,8 +439,8 @@ class SyncCinderClient(BaseCinderClient):
 
         # Check response status to determine which model to use
         if response.status_code == 202:
-            return StatusOkResponse.model_validate(response.json())
-        return WorkflowResult.model_validate(response.json())
+            return parse_event_reply(response.json())
+        return ApiV2WorkflowResult.model_validate(response.json())
 
     # -------------------------------------------------------------------------
     # Generic request methods

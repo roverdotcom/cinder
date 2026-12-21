@@ -200,10 +200,11 @@ make test-coverage
 When the OpenAPI spec changes:
 
 ```bash
-# Update openapi.json with the new spec
-# Then regenerate models
-make regenerate-models
+make fetch-spec          # download the v1 and v2 specs from rover.cinderapp.com into static/
+make regenerate-models   # merge them and regenerate src/cinder/generated/
 ```
+
+`scripts/merge_specs.py` merges the two specs into one module. A schema both specs define identically is kept once; if they differ, the v1 one gets a `V1` suffix. `static/spec_overrides.json` corrects the spec where the API disagrees with it, and `static/model_aliases.py` keeps the names of renamed models importable.
 
 ### Generate Requirements File
 
