@@ -5608,6 +5608,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "customer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Ref"
           }
         },
         "required": [
@@ -5642,14 +5653,24 @@
                 "type": "null"
               }
             ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           }
         },
         "required": [
           "classifier",
           "entity",
           "policy",
-          "is_positive",
-          "confidence"
+          "is_positive"
         ],
         "title": "Prediction",
         "type": "object"
@@ -5699,6 +5720,18 @@
       },
       "WorkflowResult": {
         "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
           "path": {
             "description": "The path of nodes taken through the workflow.",
             "items": {

@@ -358,6 +358,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "customer_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Ref"
           }
         }
       },
@@ -392,8 +403,7 @@
           "classifier",
           "entity",
           "policy",
-          "is_positive",
-          "confidence"
+          "is_positive"
         ],
         "properties": {
           "classifier": {
@@ -417,6 +427,17 @@
                 "type": "null"
               }
             ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           }
         }
       },

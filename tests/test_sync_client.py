@@ -5,11 +5,15 @@ import respx
 from httpx import Response
 
 from cinder import SyncCinderClient
+from cinder.generated.models import CreateDecisionApiResponse
+from cinder.generated.models import CreatePredictionsApiResponse
+from cinder.generated.models import CustomerEvent
 from cinder.generated.models import DecisionSchema
 from cinder.generated.models import PagedDecisionSchema
 from cinder.generated.models import PagedReport
 from cinder.generated.models import Report
 from cinder.generated.models import SchemaResponse
+from cinder.generated.models import WorkflowResult
 
 
 @pytest.fixture
@@ -407,3 +411,94 @@ class TestSyncListReports:
 
         request = route.calls.last.request
         assert request.headers["Authorization"] == "Bearer test-token"
+
+
+@pytest.fixture
+def sample_workflow_result():
+    """A sync workflow reply as Cinder sends it: predictions carry a score and no confidence."""
+    entity = {"entity_schema": "image", "attributes": {"id": "img-1"}}
+    return {
+        "event_id": "01a29978-b0c7-7000-b1ca-d3f57517db5e",
+        "path": [
+            "Entry Point",
+            "Image Classifier",
+            "Has Positive Predictions",
+            "Create Decision",
+        ],
+        "actions": [
+            {
+                "type": "create_predictions",
+                "classifier_group": "image-classifier",
+                "predictions": [
+                    {
+                        "classifier": {"slug": "contact-info"},
+                        "entity": entity,
+                        "policy": {
+                            "id": "fd2aacf9-4cc6-4717-b871-fba64d217745",
+                            "name": "Contact details",
+                            "customer_ref": "contact_details_policy",
+                        },
+                        "is_positive": True,
+                        "score": 0.98,
+                    },
+                    {
+                        "classifier": {"slug": "nudity"},
+                        "entity": entity,
+                        "policy": {
+                            "id": "0b6f4f43-2a0e-4c1b-9d55-3d1f1f6f0c11",
+                            "name": "Nudity",
+                        },
+                        "is_positive": False,
+                        "score": 0.01,
+                    },
+                ],
+                "reasoning": "The image shows a phone number.",
+            },
+            {
+                "type": "create_decision",
+                "entity": entity,
+                "fan_out": None,
+                "policies": [
+                    {
+                        "id": "fd2aacf9-4cc6-4717-b871-fba64d217745",
+                        "name": "Contact details",
+                    }
+                ],
+                "actions": ["reject-image"],
+                "point_assignments": [],
+            },
+        ],
+    }
+
+
+class TestSyncSendEventSync:
+    """Tests for the synchronous send_event_sync method."""
+
+    @respx.mock
+    def test_send_event_sync_parses_workflow_result(self, client, sample_workflow_result):
+        """Test that a workflow reply keeps its event id, prediction scores and policy refs."""
+        route = respx.post("https://api.example.com/api/v2/workflows/event/sync/").mock(
+            return_value=Response(200, json=sample_workflow_result)
+        )
+        event = CustomerEvent(
+            event_name="image.created",
+            entity={"entity_schema": "image", "attributes": {"id": "img-1"}},
+        )
+
+        with client:
+            result = client.send_event_sync(event=event)
+
+        assert route.called
+        assert isinstance(result, WorkflowResult)
+        assert str(result.event_id) == sample_workflow_result["event_id"]
+
+        predictions, decision = (action.root for action in result.actions)
+        assert isinstance(predictions, CreatePredictionsApiResponse)
+        assert [p.score for p in predictions.predictions] == [0.98, 0.01]
+        assert [p.confidence for p in predictions.predictions] == [None, None]
+        assert [p.policy.customer_ref for p in predictions.predictions] == [
+            "contact_details_policy",
+            None,
+        ]
+        assert isinstance(decision, CreateDecisionApiResponse)
+        assert decision.actions == ["reject-image"]
